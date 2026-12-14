@@ -753,7 +753,7 @@ def main():
         "target_unit": "lakhs",
     }
 
-    joblib.dump(bundle, MODEL_PATH)
+    joblib.dump(bundle, MODEL_PATH, compress=3)
 
     print(f"\nTuned model saved to: {MODEL_PATH}")
 
