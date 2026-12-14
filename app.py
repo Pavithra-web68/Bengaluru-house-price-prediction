@@ -1,3 +1,4 @@
+
 from pathlib import Path
 
 import joblib
@@ -39,19 +40,43 @@ area_types = bundle["area_types"]
 
 st.subheader("Enter house details")
 
-location = st.selectbox("Location", locations)
-area_type = st.selectbox("Area type", area_types)
-bhk = st.number_input("Bedrooms (BHK)", min_value=1, max_value=20, value=2)
-bath = st.number_input("Bathrooms", min_value=1, max_value=20, value=2)
-total_sqft = st.number_input(
-    "Area (square feet)",
-    min_value=100,
-    max_value=100000,
-    value=1200,
-    step=50,
-)
+with st.container(border=True):
 
-if st.button("Predict House Price"):
+    col1, col2 = st.columns(2)
+
+    with col1:
+        location = st.selectbox("Location", locations)
+        bhk = st.number_input(
+            "Bedrooms (BHK)",
+            min_value=1,
+            max_value=20,
+            value=2
+        )
+
+    with col2:
+        area_type = st.selectbox("Area type", area_types)
+        bath = st.number_input(
+            "Bathrooms",
+            min_value=1,
+            max_value=20,
+            value=2
+        )
+
+    total_sqft = st.number_input(
+        "Area (square feet)",
+        min_value=100,
+        max_value=100000,
+        value=1200,
+        step=50,
+    )
+
+    predict_button = st.button(
+        "Predict House Price",
+        use_container_width=True
+    )
+
+if predict_button:
+
     input_data = pd.DataFrame([{
         "location": location,
         "area_type": area_type,
@@ -62,5 +87,11 @@ if st.button("Predict House Price"):
 
     predicted_price = float(model.predict(input_data)[0])
 
-    st.success(f"Estimated price: ₹{predicted_price:.2f} lakhs")
-    
+    st.divider()
+
+    st.subheader("Prediction Result")
+
+    st.metric(
+        label="Estimated House Price",
+        value=f"₹{predicted_price:,.2f} Lakhs"
+    )

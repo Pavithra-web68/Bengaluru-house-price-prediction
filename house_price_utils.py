@@ -1,3 +1,4 @@
+
 import re
 import numpy as np
 import pandas as pd
@@ -13,27 +14,64 @@ def parse_bhk(value):
 
 
 def parse_sqft(value):
-    """Convert square-foot values and ranges to numeric values."""
+    """Convert different area units and ranges into square feet."""
     if pd.isna(value):
         return np.nan
 
-    text = str(value).strip().replace(",", "")
+    text = str(value).strip().lower().replace(",", "")
 
-    # Handle ranges such as '1000 - 1200'
+    # Conversion factors to square feet
+    factors = {
+        "sq. meters": 10.7639,
+        "sq. meter": 10.7639,
+        "sq meters": 10.7639,
+        "sq meter": 10.7639,
+        "square meters": 10.7639,
+        "square meter": 10.7639,
+        "sq. yards": 9,
+        "sq. yard": 9,
+        "sq yards": 9,
+        "sq yard": 9,
+        "square yards": 9,
+        "square yard": 9,
+        "acres": 43560,
+        "acre": 43560,
+        "perch": 272.25,
+        "cents": 435.6,
+        "cent": 435.6,
+        "guntha": 1089,
+        "grounds": 2400,
+        "ground": 2400,
+    }
+
+    for unit, factor in factors.items():
+        if unit in text:
+            text = text.replace(unit, "")
+            numbers = re.findall(r"\d+(?:\.\d+)?", text)
+
+            if not numbers:
+                return np.nan
+
+            values = [float(n) for n in numbers]
+            return (sum(values) / len(values)) * factor
+
+    # Ordinary square-foot values and ranges
     numbers = re.findall(r"\d+(?:\.\d+)?", text)
 
     if not numbers:
         return np.nan
 
-    values = [float(number) for number in numbers]
-
-    # Use the average when the area is given as a range.
+    values = [float(n) for n in numbers]
     return sum(values) / len(values)
 
 
 def clean_data(df):
     """Clean the Bengaluru housing dataset for model training."""
     df = df.copy()
+
+    # Correct accidental column-name prefix.
+    if "broarea_type" in df.columns:
+        df = df.rename(columns={"broarea_type": "area_type"})
 
     required = {"location", "size", "total_sqft", "bath", "price"}
     missing = required - set(df.columns)
@@ -46,7 +84,7 @@ def clean_data(df):
     # Remove duplicate rows.
     df = df.drop_duplicates()
 
-    # Convert the target and numerical fields.
+    # Convert target and numerical fields.
     df["price"] = pd.to_numeric(df["price"], errors="coerce")
     df["bath"] = pd.to_numeric(df["bath"], errors="coerce")
     df["total_sqft"] = df["total_sqft"].apply(parse_sqft)
@@ -61,7 +99,7 @@ def clean_data(df):
         subset=["location", "total_sqft", "bath", "bhk", "price"]
     )
 
-    # Remove impossible or clearly invalid values.
+    # Remove impossible or invalid values.
     df = df[
         (df["total_sqft"] > 0)
         & (df["bath"] > 0)
@@ -69,12 +107,15 @@ def clean_data(df):
         & (df["price"] > 0)
     ]
 
-    # Avoid using implausible area-per-bedroom records.
+    # Remove records with implausible area per bedroom.
     df = df[df["total_sqft"] / df["bhk"] >= 200]
 
-    # Group rare locations to reduce the number of categories.
+    # Remove extremely large property areas.
+    df = df[df["total_sqft"] <= 10000]
+
+    # Group rare locations.
     location_counts = df["location"].value_counts()
-    common_locations = set(location_counts[location_counts >= 10].index)
+    common_locations = set(location_counts[location_counts >= 15].index)
 
     df["location"] = df["location"].apply(
         lambda location: (
@@ -86,6 +127,11 @@ def clean_data(df):
     if "area_type" not in df.columns:
         df["area_type"] = "Unknown"
 
-    df["area_type"] = df["area_type"].fillna("Unknown").astype(str)
+    df["area_type"] = (
+        df["area_type"]
+        .fillna("Unknown")
+        .astype(str)
+        .str.strip()
+    )
 
     return df
